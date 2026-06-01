@@ -55,6 +55,46 @@ const HomePage = () => {
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(
     Boolean(location.state && location.state.openSubmitModal)
   );
+  const [submitStatus, setSubmitStatus] = useState('idle');
+  const [submitError, setSubmitError] = useState('');
+
+  const openSubmitModal = () => {
+    setSubmitStatus('idle');
+    setSubmitError('');
+    setIsSubmitModalOpen(true);
+  };
+
+  const closeSubmitModal = () => {
+    setIsSubmitModalOpen(false);
+    setSubmitStatus('idle');
+    setSubmitError('');
+  };
+
+  const handleCodeSubmit = async (e) => {
+    e.preventDefault();
+    setSubmitStatus('submitting');
+    setSubmitError('');
+
+    try {
+      const response = await fetch('https://formspree.io/f/xjgeeeyn', {
+        method: 'POST',
+        body: new FormData(e.target),
+        headers: { Accept: 'application/json' },
+      });
+
+      if (response.ok) {
+        e.target.reset();
+        setSubmitStatus('success');
+      } else {
+        const data = await response.json().catch(() => ({}));
+        setSubmitError(data.error || 'Something went wrong. Please try again.');
+        setSubmitStatus('error');
+      }
+    } catch {
+      setSubmitError('Could not send your submission. Check your connection and try again.');
+      setSubmitStatus('error');
+    }
+  };
 
   useEffect(() => {
     if (location.state && location.state.openSubmitModal) {
@@ -307,7 +347,7 @@ const HomePage = () => {
                </button>
               <button 
                 className="bg-slate-800 hover:bg-slate-700 text-white px-8 py-3 rounded-xl font-bold transition-colors border border-slate-700"
-                onClick={() => setIsSubmitModalOpen(true)}
+                onClick={openSubmitModal}
               >
                 Submit a Code
               </button>
@@ -319,19 +359,33 @@ const HomePage = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
           <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 relative">
             <button
-              onClick={() => setIsSubmitModalOpen(false)}
+              onClick={closeSubmitModal}
               className="absolute top-3 right-3 text-slate-400 hover:text-white"
             >
               <X size={20} />
             </button>
             <h3 className="text-xl font-bold text-white mb-2">Submit a USSD Code</h3>
+            {submitStatus === 'success' ? (
+              <div className="space-y-4">
+                <p className="text-sm text-green-400">
+                  Thank you! Your code submission was sent successfully. We will review it soon.
+                </p>
+                <button
+                  type="button"
+                  onClick={closeSubmitModal}
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-semibold transition-colors"
+                >
+                  Close
+                </button>
+              </div>
+            ) : (
+            <>
             <p className="text-sm text-slate-300 mb-4">
               You can submit codes you want us to add or update. Your message will be sent to{' '}
               <span className="text-blue-400">odusanyauthman2019@gmail.com</span>.
             </p>
             <form
-              action="https://formspree.io/f/xjgeeeyn"
-              method="POST"
+              onSubmit={handleCodeSubmit}
               className="space-y-4"
             >
               <input type="hidden" name="_subject" value="USSD Directory Code Submission" />
@@ -371,13 +425,19 @@ const HomePage = () => {
                   placeholder="Tell us if this is a new code or an update, and for which network/country."
                 />
               </div>
+              {submitStatus === 'error' && submitError && (
+                <p className="text-sm text-red-400">{submitError}</p>
+              )}
               <button
                 type="submit"
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-semibold transition-colors"
+                disabled={submitStatus === 'submitting'}
+                className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg font-semibold transition-colors"
               >
-                Submit Code
+                {submitStatus === 'submitting' ? 'Sending…' : 'Submit Code'}
               </button>
             </form>
+            </>
+            )}
           </div>
         </div>
       )}
